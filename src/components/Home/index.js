@@ -5,6 +5,7 @@ import PropertyCard from "../PropertyCard"
 import PropertyCardInfo from "../PropertCardInfo";
 import Slider from "react-slick";
 import './index.css'
+import {filterProperties, locationOptions} from '../../utils/propertyFilters.mjs'
 
 // const PropertyDetails =[{
 //     property_id:5,
@@ -42,12 +43,10 @@ const Home =(props)=>{
 
 
   
-  const countries = ['USA', 'India', 'UK','Australia'];
-  const states = ['Telangana', 'Maharastra', 'Kerala', 'Karnataka','California','Sydney','London'];
-  const cities = ['west minister', 'New town', 'San francisco', 'Thiruvunanthapuram','Mumbai','Hyderabad'];
-
-  
-  
+  const [loadStatus, setLoadStatus] = useState('loading')
+  const [reload, setReload] = useState(0)
+  const {countries, states, cities} = locationOptions(PropertyDetails, selectedCountry, selectedState)
+  const filteredProperties = filterProperties(PropertyDetails, selectedCountry, selectedState, selectedCity)
 
   useEffect(() => {
     // Define your async function to fetch data
@@ -55,6 +54,7 @@ const Home =(props)=>{
       try {
         // Perform your API request or any asynchronous operation
         const response = await fetch('http://192.168.1.59:8000/unitlistview/');
+        if (!response.ok) throw new Error('Unable to load properties')
         const result = await response.json();
 
         // Update the state with the fetched data
@@ -75,15 +75,14 @@ const Home =(props)=>{
           createdAt:arr.unit_data.created_at,
           unitBHKSize:arr.unit_data.unit_bhk_size,
         }));
-        console.log(realData)
-
         setData(realData);
+        setLoadStatus('success');
       } catch (error) {
-        console.error('Error fetching data:', error);
+        setLoadStatus('error');
       }
     }; // Call the fetchData function
     fetchData();
-  },[]);
+  },[reload]);
 
   
 
@@ -125,8 +124,8 @@ const Home =(props)=>{
                     {/*  */}
     <div className="filter-container">
       <div className="filter-section">
-        <label><strong>Country:</strong></label>
-        <select value={selectedCountry} onChange={handleCountryChange}>
+        <label htmlFor="property-country"><strong>Country:</strong></label>
+        <select id="property-country" value={selectedCountry} onChange={handleCountryChange}>
           <option value="">Select Country</option>
           {countries.map((country, index) => (
             <option key={index} value={country}>
@@ -137,8 +136,8 @@ const Home =(props)=>{
       </div>
 
       <div className="filter-section">
-        <label><strong>State:</strong></label>
-        <select value={selectedState} onChange={handleStateChange} disabled={!selectedCountry}>
+        <label htmlFor="property-state"><strong>State:</strong></label>
+        <select id="property-state" value={selectedState} onChange={handleStateChange} disabled={!selectedCountry}>
           <option value="">Select State</option>
           {states.map((state, index) => (
             <option key={index} value={state}>
@@ -149,8 +148,8 @@ const Home =(props)=>{
       </div>
 
       <div className="filter-section">
-        <label><strong>City:</strong></label>
-        <select value={selectedCity} onChange={handleCityChange} disabled={!selectedState}>
+        <label htmlFor="property-city"><strong>City:</strong></label>
+        <select id="property-city" value={selectedCity} onChange={handleCityChange} disabled={!selectedState}>
           <option value="">Select City</option>
           {cities.map((city, index) => (
             <option key={index} value={city}>
@@ -166,14 +165,18 @@ const Home =(props)=>{
     <div>
     </div>
         <div className="all-cards">
+        {loadStatus === 'loading' && <p role="status">Loading properties...</p>}
+        {loadStatus === 'error' && (
+          <div role="alert">
+            <p>Could not load properties.</p>
+            <button type="button" onClick={() => { setLoadStatus('loading'); setReload(n => n + 1) }}>Retry</button>
+          </div>
+        )}
+        {loadStatus === 'success' && filteredProperties.length === 0 && <p>No matching properties.</p>}
         <ul className="d-flex">
-          {PropertyDetails.map((propertyDetails) =>
-            (selectedCity === "" || propertyDetails.city.includes(selectedCity)) &&
-              (selectedState === "" || propertyDetails.state.includes(selectedState)) &&
-              (selectedCountry === "" || propertyDetails.country.includes(selectedCountry)) ? (
-              <PropertyCardInfo propertyDetails={propertyDetails} key={propertyDetails.id} />
-            ) : null
-          )}
+          {filteredProperties.map(propertyDetails => (
+            <PropertyCardInfo propertyDetails={propertyDetails} key={propertyDetails.unitID} />
+          ))}
         </ul>
             </div>
         </div>
