@@ -72,10 +72,11 @@ class Login(APIView):
         email = request.data.get('email')
         password = request.data.get('password')
 
-        try:
-            user = UserTable.objects.filter(email=email).first()
-        except UserTable.DoesNotExist:
-            return Response('User does not exist', status=status.HTTP_404_NOT_FOUND)
+        if not isinstance(email, str) or not isinstance(password, str):
+            return Response('Invalid credentials', status=status.HTTP_401_UNAUTHORIZED)
+        user = UserTable.objects.filter(email=email).first()
+        if user is None:
+            return Response('Invalid credentials', status=status.HTTP_401_UNAUTHORIZED)
 
         if check_password(password, user.password):
             return Response({"user_id": user.user_id}, status=status.HTTP_200_OK)
