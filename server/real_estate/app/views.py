@@ -1,4 +1,5 @@
 from django.contrib.auth.hashers import check_password
+from django.db import transaction
 from rest_framework import viewsets
 from .models import Property,UserTable,TenentRentAggriment,Units
 from .serializers import PropertySerializer,UserTableSerializer,TenentRentAggrimentSerializer,UnitSerializer
@@ -145,64 +146,30 @@ class PropertyUnitsListView(APIView):
 
 
 class PropertyUnitsCreateView(APIView):
-
-    # def get(self,request,unit_id):
-    #     try:
-    #         unit = Units.objects.select_related('property_id').get(unit_id=unit_id)
-    #         ppr_id=unit.property_id
-    #         property_serializer=PropertySerializer(ppr_id)
-    #         serializer = UnitSerializer(unit)
-    #         return Response({"unit_data": serializer.data, "property_data": property_serializer.data})
-    #     except Units.DoesNotExist:
-    #         return Response({"message": "Unit does not exist"}, status=404)
-
+    @transaction.atomic
     def post(self, request):
         data = request.data
-        user_id = data["property_owner_id"]
-        user_instance = UserTable.objects.get(user_id=user_id)
-        property_data = {
-            'property_id': data['property_id'],
-            'features': data['features'],
-            'propertyimage_link': data['propertyimage_link'],
-            'addressline1': data['addressline1'],
-            'pincode': data['pincode'],
-            'created_at': date.today(),
-            'city': data['city'],
-            'state': data['state'],
-            'country': data['country'],
-            'property_owner_id':user_instance.user_id,
-        }
-        property_data['created_at']=date.today()
-        unit_data = {
-            'unit_size': data['unit_size'],
-            'rent_value': data['rent_value'],
-            'unit_bhk_size': data['unit_bhk_size'],
-        }
-
+        today = date.today()
+        property_fields = ('property_id', 'property_owner_id', 'features',
+                           'propertyimage_link', 'addressline1', 'pincode', 'city', 'state', 'country')
+        property_data = {key: data.get(key) for key in property_fields}
+        property_data['created_at'] = today
         property_serializer = PropertySerializer(data=property_data)
-        print(property_serializer)
-        if property_serializer.is_valid():
-            property_instance = property_serializer.save()
-            print(property_instance)
-            unit_data['created_at']=date.today()
-            unit_data['property_id'] = property_instance.property_id
-            unit_serializer = UnitSerializer(data=unit_data)
+        property_serializer.is_valid(raise_exception=True)
+        property_instance = property_serializer.save()
+        unit_data = {
+            'property_id': property_instance.pk,
+            'created_at': today,
+            'unit_size': data.get('unit_size'),
+            'rent_value': data.get('rent_value'),
+            'unit_bhk_size': data.get('unit_bhk_size'),
+        }
+        unit_serializer = UnitSerializer(data=unit_data)
+        unit_serializer.is_valid(raise_exception=True)
+        unit_serializer.save()
+        return Response({"message": "Property and Unit created successfully."},
+                        status=status.HTTP_201_CREATED)
 
-            if unit_serializer.is_valid():
-                unit_instance = unit_serializer.save()
-                return Response(
-                    {"message": "Property and Unit created successfully."},
-                    status=status.HTTP_201_CREATED
-                )
-            else:
-                return Response(
-                    {"errors": unit_serializer.errors},
-                )
-
-        return Response(
-            {"errors": property_serializer.errors},
-            status=status.HTTP_400_BAD_REQUEST
-        )
 class Tenantunits(APIView):
     def get(self, request,tenant_id):
         # tenant_id = tenant_id
